@@ -1,0 +1,72 @@
+
+name: Build SmsGuard APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Extract ZIP
+        run: |
+          if [ ! -f "1.zip" ]; then
+            echo "ERROR: 1.zip not found in repository"
+            exit 1
+          fi
+
+          mkdir -p source
+          unzip -o 1.zip -d source
+
+      - name: Find Android Project
+        run: |
+          echo "Searching for Android project..."
+
+          find source -type f \( \
+            -name "settings.gradle" -o \
+            -name "settings.gradle.kts" \
+          \)
+
+      - name: Build APK
+        run: |
+          SETTINGS=$(find source -type f \( \
+            -name "settings.gradle" -o \
+            -name "settings.gradle.kts" \
+          \) | head -n 1)
+
+          if [ -z "$SETTINGS" ]; then
+            echo "ERROR: Gradle settings file not found"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$SETTINGS")
+
+          gradle -p "$PROJECT_DIR" clean assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmsGuard-APK
+          path: source/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
